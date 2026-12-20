@@ -82,6 +82,11 @@ TitanBot offers a complete suite of tools for Discord server management and comm
 - **Auto Roles** - Assign roles on join
 - **Custom Embeds** - Personalized messages
   
+### YouTube Notifications
+- **Upload Alerts** - Posts when your channel uploads a new video
+- **@everyone or Role Ping** - Includes the video link and preview
+- **No API Key** - Reads the channel's public feed
+
 ### Music
 - **24/7 Mode** - Play music 24/7
 - **Interative Button System** - Manage music through buttons
@@ -142,6 +147,16 @@ Music uses [Lavalink v4](https://github.com/lavalink-devs/Lavalink) via [Riffy](
    Remove or rename `lavalink/nodes.json` so the bot falls back to those env vars.
 3. Override nodes inline with `LAVALINK_NODES` (JSON array) or point at another file with `LAVALINK_NODES_FILE`.
 4. Use `/play <song>` from a voice channel, or `/join` to connect without playing. Prefix shortcuts: `join`, `np`, `leave`, `pause`, `resume`, `skip`, `stop`, `volume <0-100>`, or `music <subcommand>`. Use `/nowplaying` and `/queue` for status; `/music` for loop, shuffle, seek, and other controls.
+
+### YouTube upload notifications
+
+Get a Discord message whenever your YouTube channel uploads a new video. No API key is needed.
+
+1. Give the bot **View Channel**, **Send Messages**, **Embed Links** and **Mention Everyone** in the channel where you want announcements.
+2. Run `/youtube setup` with your channel (`@handle`, channel link, or channel ID), the announcement channel, and optionally a role to ping instead of `@everyone`.
+3. Run `/youtube test` to preview an announcement (it pings no one).
+
+Other commands: `/youtube status` and `/youtube disable`. The bot checks for new uploads about every 5 minutes. Videos that already exist when you run setup are not announced. Requires the **Manage Server** permission.
 
 ### Using GitHub Container Registry
 
