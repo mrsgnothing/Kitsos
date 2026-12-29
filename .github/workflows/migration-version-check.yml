@@ -17,10 +17,10 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: titanbot
-          POSTGRES_PASSWORD: titanbot
+          POSTGRES_PASSWORD: "${{ github.run_id }}-${{ github.run_attempt }}"
           POSTGRES_DB: titanbot
         ports:
-          - 5432:5432
+          - 127.0.0.1:5432:5432
         options: >-
           --health-cmd "pg_isready -U titanbot -d titanbot"
           --health-interval 10s
@@ -28,12 +28,12 @@ jobs:
           --health-retries 5
 
     env:
-      POSTGRES_URL: postgresql://titanbot:titanbot@localhost:5432/titanbot
+      POSTGRES_URL: postgresql://titanbot:${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/titanbot
       POSTGRES_HOST: localhost
       POSTGRES_PORT: 5432
       POSTGRES_DB: titanbot
       POSTGRES_USER: titanbot
-      POSTGRES_PASSWORD: titanbot
+      POSTGRES_PASSWORD: "${{ github.run_id }}-${{ github.run_attempt }}"
       POSTGRES_SSL: "false"
       SCHEMA_VERSION: "1"
       SCHEMA_VERSION_LABEL: "baseline-v1"

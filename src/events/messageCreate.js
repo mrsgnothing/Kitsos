@@ -1,3 +1,5 @@
+import { isHQ } from '../services/hqAccess.js';
+import { chat, blocked } from '../services/hqCommunity.js';
 import { Events } from 'discord.js';
 import { logger } from '../utils/logger.js';
 import { getLevelingConfig, getUserLevelData } from '../services/leveling/leveling.js';
@@ -28,7 +30,7 @@ export default {
     try {
       if (message.author.bot || !message.guild) return;
 
-      logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
+      if (isHQ(message.guild) && await chat(message)) return;
 
       const countingProcessed = await handleCountingGame(message, client);
       if (countingProcessed) {
@@ -37,7 +39,7 @@ export default {
 
       await handlePrefixCommand(message, client);
 
-      await handleLeveling(message, client);
+      if (!isHQ(message.guild)) await handleLeveling(message, client);
     } catch (error) {
       logger.error('Error in messageCreate event:', error);
     }
@@ -62,9 +64,10 @@ async function handlePrefixCommand(message, client) {
       args = [musicPrefixShortcut, ...args];
     }
 
-    logger.info(`Prefix command detected: ${commandName}, args: ${args.join(', ')}`);
+
 
     const resolvedCommandName = resolveCommandAlias(commandName);
+    if (isHQ(message.guild) && blocked(resolvedCommandName,message.channelId)) return;
     logger.info(`Resolved command name: ${resolvedCommandName}`);
     const command = client.commands.get(resolvedCommandName);
 

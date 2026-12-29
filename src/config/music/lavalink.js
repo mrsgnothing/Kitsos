@@ -1,9 +1,3 @@
-import { existsSync, readFileSync } from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-
 function parseBoolean(value, defaultValue = false) {
     if (value === undefined || value === null || value === '') {
         return defaultValue;
@@ -25,46 +19,16 @@ function parseNodesFromEnv() {
     }
 }
 
-function parseNodesPayload(parsed) {
-    if (Array.isArray(parsed)) {
-        return parsed;
-    }
-    if (Array.isArray(parsed?.nodes)) {
-        return parsed.nodes;
-    }
-    return null;
-}
-
-function loadNodesFromFile() {
-    const nodesFile = process.env.LAVALINK_NODES_FILE?.trim()
-        || path.join(projectRoot, 'lavalink', 'nodes.json');
-
-    if (!existsSync(nodesFile)) {
-        return null;
-    }
-
-    try {
-        const parsed = JSON.parse(readFileSync(nodesFile, 'utf8'));
-        return parseNodesPayload(parsed);
-    } catch {
-        return null;
-    }
-}
-
 export function getLavalinkNodes() {
     const fromJson = parseNodesFromEnv();
     if (fromJson?.length) {
         return fromJson;
     }
 
-    const fromFile = loadNodesFromFile();
-    if (fromFile?.length) {
-        return fromFile;
-    }
-
-    const host = process.env.LAVALINK_HOST || 'localhost';
+    const host = process.env.LAVALINK_HOST;
+    if (!host || !process.env.LAVALINK_PASSWORD) return [];
     const port = Number(process.env.LAVALINK_PORT || 2333);
-    const password = process.env.LAVALINK_PASSWORD || 'youshallnotpass';
+    const password = process.env.LAVALINK_PASSWORD;
     const secure = parseBoolean(process.env.LAVALINK_SECURE, false);
 
     return [{

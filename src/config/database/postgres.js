@@ -46,7 +46,7 @@ const validatedTables = Object.fromEntries(
     ])
 );
 
-const DEFAULT_POSTGRES_URL = 'postgresql://localhost:5432/titanbot';
+const DEFAULT_POSTGRES_URL = '';
 
 export function resolveSslConfig() {
     const sslEnv = process.env.POSTGRES_SSL?.toLowerCase();

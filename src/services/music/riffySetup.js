@@ -9,7 +9,7 @@ const { Riffy } = require('riffy');
 
 export function initializeMusic(client) {
     if (!lavalinkConfig.nodes?.length) {
-        logger.error('No Lavalink nodes configured. Add lavalink/nodes.json, set LAVALINK_NODES, or set LAVALINK_HOST in your environment.');
+        logger.warn('Music disabled. Configure LAVALINK_NODES or LAVALINK_HOST and LAVALINK_PASSWORD.');
         return;
     }
 

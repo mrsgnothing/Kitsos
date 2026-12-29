@@ -1,3 +1,4 @@
+import { startHub, hubInteraction } from './hqCommunity.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags,
   PermissionFlagsBits as P, SlashCommandBuilder } from 'discord.js';
 import { logger } from '../utils/logger.js';
@@ -185,6 +186,7 @@ async function configure(guild, apply) {
 export async function startHQ(client) {
   const guild = client.guilds.cache.get(HQ);
   if (!isHQ(guild)) return;
+  startHub(guild).catch(e=>logger.warn("HQ startup failed "+e.name));
   const command = new SlashCommandBuilder().setName('hq-access')
     .setDescription('KITSOS HQ owner only: inspect or apply the member access policy')
     .setDefaultMemberPermissions(P.ManageGuild)
@@ -200,6 +202,7 @@ export async function startHQ(client) {
 
 export async function handleHQ(interaction) {
   if (!isHQ(interaction.guild)) return false;
+  if (await hubInteraction(interaction)) return true;
   if (interaction.isChatInputCommand() && interaction.commandName === 'passport') {
     await interaction.deferReply(ephemeral);
     try {

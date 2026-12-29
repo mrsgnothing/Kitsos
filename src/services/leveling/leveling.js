@@ -85,7 +85,7 @@ export async function getLeaderboard(client, guildId, limit = 10) {
     const leaderboard = [];
     
     for (const [userId, member] of members) {
-      if (member.user.bot) continue;
+      if (member.user.bot || (guildId==='967750798064881664' && !member.roles.cache.has('1551088236015648828'))) continue;
       
       const data = await getUserLevelData(client, guildId, userId);
       if (data && (data.totalXp > 0 || data.level > 0)) {
@@ -148,6 +148,7 @@ export function createLeaderboardEmbed(leaderboard, guild) {
 }
 
 export async function getLevelingConfig(client, guildId) {
+  if (guildId === '967750798064881664') return { enabled:true, announceLevelUp:false, roleRewards:{}, xpCooldown:60, xpPerMessage:{min:15,max:15}, xpMultiplier:1, ignoredChannels:[], ignoredRoles:[], blacklistedUsers:[] };
   try {
     const guildConfig = await getGuildConfig(client, guildId);
     return guildConfig.leveling || {

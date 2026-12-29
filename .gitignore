@@ -144,3 +144,17 @@ dist
 # Database backup artifacts
 backups/
 *.dump
+
+.env
+.env.*
+!.env.example
+*.env
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*secret*.json
+*.local.json
+lavalink/nodes.json

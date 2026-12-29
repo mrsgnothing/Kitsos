@@ -345,7 +345,12 @@ async function checkGuild(client, guild, feedCache) {
   let failed = false;
   for (const video of toAnnounce) {
     try {
-      await channel.send(buildAnnouncement(config, video));
+      const post = buildAnnouncement(config, video);
+      if (guild.id === '967750798064881664' && !config.roleId) {
+        post.content = post.content.replace('@everyone ', '');
+        post.allowedMentions = {parse:[]};
+      }
+      await channel.send(post);
       seen.add(video.id);
       logger.info(`Announced YouTube video ${video.id} in guild ${guild.id}`);
     } catch (error) {
