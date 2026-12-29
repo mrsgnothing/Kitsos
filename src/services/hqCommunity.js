@@ -348,6 +348,51 @@ export async function hubInteraction(i) {
   }
   return true;
 }
+export function arcadePermissions(server, community, bot, other, kitsos) {
+  const play = [P.ViewChannel,P.SendMessages,P.ReadMessageHistory];
+  return [
+    {id:server,deny:[P.ViewChannel]},
+    {id:community,allow:[...play,P.UseApplicationCommands,P.AddReactions],
+      deny:[P.MentionEveryone,P.CreatePublicThreads,P.CreatePrivateThreads,P.SendMessagesInThreads,P.AttachFiles]},
+    {id:bot,allow:[...play,P.EmbedLinks,P.AttachFiles,P.AddReactions]},
+    {id:other,deny:[P.ViewChannel]},
+    {id:kitsos,allow:[...play,P.EmbedLinks,P.ManageMessages]}
+  ];
+}
+
+async function setupArcade(g) {
+  const categories=g.channels.cache.filter(c=>c.type===ChannelType.GuildCategory && c.name==='🕹️ BOT ARCADE');
+  if (categories.size!==1) return;
+  const parent=categories.first();
+  const players=g.roles.cache.get(COMMUNITY);
+  const dank=await g.members.fetch('270904126974590976');
+  const owo=await g.members.fetch('408785106942164992');
+  if (!dank.user.bot || !owo.user.bot || !players) return;
+  await parent.permissionOverwrites.edit(g.roles.everyone,{ViewChannel:false});
+  await parent.permissionOverwrites.edit(players,{ViewChannel:true});
+  const games=[
+    ['🐸・dank-memer',dank,owo,'Try /daily for a reward, /fish to go fishing or /help to explore Dank Memer.'],
+    ['🐾・owo',owo,dank,'Type owo hunt to find animals, owo zoo to see your collection or owo help for more commands.']
+  ];
+  for (const [name,bot,other,tip] of games) {
+    const channel=parent.children.cache.find(c=>c.name===name) || await g.channels.create({
+      name,parent:parent.id,type:ChannelType.GuildText,rateLimitPerUser:5,
+      topic:tip+' • Play manually. No macros or spam. Arcade commands do not earn HQ XP.',
+      permissionOverwrites:arcadePermissions(g.id,COMMUNITY,bot.id,other.id,g.client.user.id)
+    });
+    if (channel.permissionsFor(g.roles.everyone).has(P.ViewChannel) ||
+      !channel.permissionsFor(players).has([P.ViewChannel,P.SendMessages,P.UseApplicationCommands]) ||
+      !channel.permissionsFor(bot).has([P.ViewChannel,P.SendMessages,P.EmbedLinks])) throw new Error('Arcade permissions');
+    const recent=await channel.messages.fetch({limit:20});
+    if (!recent.some(m=>m.author.id===g.client.user.id && m.content.includes('KITSOS Arcade'))) {
+      await channel.send({content:'**'+name.split('・')[0]+' KITSOS Arcade  /  '+bot.user.username+'**\n'+tip+
+        '\n\nKeep your game commands here. Play manually and give others a turn. This room has a 5-second slowmode and awards no HQ XP.',allowedMentions:muted});
+    }
+  }
+  state.arcade=parent.id;
+  await save(g);
+}
+
 export async function startHub(g) {
   const client=g.client;
   state=await client.db.get(base+'config') || {roles:{}};
@@ -363,6 +408,7 @@ export async function startHub(g) {
     if (name!=='hq-status') cmd.addStringOption(o=>o.setName('link').setDescription('HTTPS link').setRequired(true));
     await g.commands.create(cmd).catch(failed);
   }
+  if (state.ready && !state.arcade) await setupArcade(g).catch(failed);
   const arrivals=[];
   client.on('guildMemberAdd',m=>{
     if (m.guild.id!==HQ || m.user.bot) return;
