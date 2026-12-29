@@ -190,6 +190,9 @@ export async function startHQ(client) {
     .setDefaultMemberPermissions(P.ManageGuild)
     .addBooleanOption(o => o.setName('apply').setDescription('Apply permissions after the preview'));
   await guild.commands.create(command).catch(error => logger.warn('HQ command unavailable: ' + error.message));
+  await guild.commands.create(new SlashCommandBuilder().setName('passport')
+    .setDescription('Get your personal KITSOS gaming passport privately'))
+    .catch(error => logger.warn('Passport command unavailable: ' + error.message));
   await panel(guild);
   await recheck(guild);
   setInterval(() => recheck(guild), 300000).unref();
@@ -197,6 +200,18 @@ export async function startHQ(client) {
 
 export async function handleHQ(interaction) {
   if (!isHQ(interaction.guild)) return false;
+  if (interaction.isChatInputCommand() && interaction.commandName === 'passport') {
+    await interaction.deferReply(ephemeral);
+    try {
+      const { passportFor } = await import('./passport.js');
+      const member = await interaction.guild.members.fetch(interaction.user.id);
+      await interaction.editReply({ files: [await passportFor(member)] });
+    } catch (error) {
+      logger.warn('Passport unavailable: ' + error.message);
+      await interaction.editReply('Your passport could not be generated. Please try again later.');
+    }
+    return true;
+  }
   const setup = interaction.isChatInputCommand() && interaction.commandName === 'hq-access';
   const button = interaction.isButton() && interaction.customId === BUTTON;
   if (!setup && !button) return false;

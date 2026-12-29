@@ -49,7 +49,27 @@ export default {
 
                     const canEmbed = permissions.has(PermissionFlagsBits.EmbedLinks);
 
-                    if (!canEmbed) {
+                    let passport;
+                    if (isHQ(guild) && permissions.has(PermissionFlagsBits.AttachFiles)) {
+                        try {
+                            const { passportFor } = await import('../services/passport.js');
+                            passport = await passportFor(member);
+                        } catch (error) {
+                            logger.warn('Welcome passport unavailable: ' + error.message);
+                        }
+                    }
+                    if (passport) {
+                        const content = (messageContent && !welcomeMessage.includes(messageContent)
+                            ? messageContent + '\n' : '') + welcomeMessage;
+                        const allowedMentions = { parse: [], users: welcomeConfig.welcomePing ? [user.id] : [] };
+                        try {
+                            await channel.send({ content: content.slice(0, 2000), allowedMentions, files: [passport] });
+                        } catch (error) {
+                            // Retry a definite attachment rejection only, never an ambiguous network failure.
+                            if (![40005, 50013, 50035].includes(error.code)) throw error;
+                            await channel.send({ content: content.slice(0, 2000), allowedMentions });
+                        }
+                    } else if (!canEmbed) {
                         await channel.send({
                             allowedMentions: { parse: [], users: welcomeConfig.welcomePing ? [user.id] : [] },
                             content: welcomeMessage
