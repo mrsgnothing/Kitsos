@@ -1,3 +1,4 @@
+import { sendHQWelcome } from '../services/hqWelcome.js';
 import { isHQ, COMMUNITY } from '../services/hqAccess.js';
 import { Events, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { getColor, botConfig } from '../config/bot.js';
@@ -24,7 +25,9 @@ export default {
         const welcomeChannelId = welcomeConfig?.channelId;
 
         try {
-            if (welcomeConfig?.enabled && welcomeChannelId && !user.bot) {
+            if (welcomeConfig?.enabled && !user.bot && isHQ(guild)) {
+                await sendHQWelcome(member, welcomeConfig);
+            } else if (welcomeConfig?.enabled && welcomeChannelId && !user.bot) {
                 const channel = guild.channels.cache.get(welcomeChannelId);
                 const me = guild.members.me;
                 const permissions = channel?.isTextBased?.() && me ? channel.permissionsFor(me) : null;
@@ -49,27 +52,7 @@ export default {
 
                     const canEmbed = permissions.has(PermissionFlagsBits.EmbedLinks);
 
-                    let passport;
-                    if (isHQ(guild) && permissions.has(PermissionFlagsBits.AttachFiles)) {
-                        try {
-                            const { passportFor } = await import('../services/passport.js');
-                            passport = await passportFor(member);
-                        } catch (error) {
-                            logger.warn('Welcome passport unavailable: ' + error.message);
-                        }
-                    }
-                    if (passport) {
-                        const content = (messageContent && !welcomeMessage.includes(messageContent)
-                            ? messageContent + '\n' : '') + welcomeMessage;
-                        const allowedMentions = { parse: [], users: welcomeConfig.welcomePing ? [user.id] : [] };
-                        try {
-                            await channel.send({ content: content.slice(0, 2000), allowedMentions, files: [passport] });
-                        } catch (error) {
-                            // Retry a definite attachment rejection only, never an ambiguous network failure.
-                            if (![40005, 50013, 50035].includes(error.code)) throw error;
-                            await channel.send({ content: content.slice(0, 2000), allowedMentions });
-                        }
-                    } else if (!canEmbed) {
+                    if (!canEmbed) {
                         await channel.send({
                             allowedMentions: { parse: [], users: welcomeConfig.welcomePing ? [user.id] : [] },
                             content: welcomeMessage

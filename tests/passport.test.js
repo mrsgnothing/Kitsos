@@ -38,3 +38,47 @@ test('passport replies privately for the requesting user and never posts to the 
   assert.equal(payload.files[0].name,'kitsos-passport.png');
   assert.ok(payload.files[0].description.includes(playerCode(HQ,'123')));
 });
+
+test('HQ welcome sends one message with the personalized passport and verification links', async () => {
+  const { sendHQWelcome } = await import('../src/services/hqWelcome.js');
+  const sent = [];
+  const channel = {
+    isTextBased: () => true,
+    permissionsFor: () => ({ has: () => true }),
+    send: async payload => { sent.push(payload); },
+  };
+  const guild = { id: HQ, memberCount: 62,
+    members: { me: {} },
+    channels: { cache: new Map(), fetch: async () => channel },
+  };
+  const member = { guild, user: { id: '123', username: 'Pixel' }, joinedTimestamp: 1800000000000 };
+
+  await sendHQWelcome(member);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].content.includes('<#967751045168107552>'));
+  assert.ok(sent[0].content.includes('<#1587333026042347641>'));
+  assert.equal(sent[0].files[0].name, 'kitsos-passport.png');
+  assert.ok(sent[0].files[0].description.includes(playerCode(HQ, '123')));
+  assert.deepEqual(sent[0].allowedMentions, { parse: [], users: [] });
+});
+
+test('HQ welcome offers private recovery when Discord rejects the attachment', async () => {
+  const { sendHQWelcome } = await import('../src/services/hqWelcome.js');
+  const sent = [];
+  const channel = {
+    isTextBased: () => true,
+    permissionsFor: () => ({ has: () => true }),
+    send: async payload => {
+      if (payload.files) throw Object.assign(new Error('Attachment too large'), { code: 40005 });
+      sent.push(payload);
+    },
+  };
+  const guild = { id: HQ, memberCount: 62, members: { me: {} },
+    channels: { cache: new Map([['1550911294725689425', channel]]) } };
+  const member = { guild, user: { id: '123', username: 'Pixel' }, joinedTimestamp: 1800000000000 };
+
+  await sendHQWelcome(member, { welcomePing: true });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].content, /\/passport/);
+  assert.deepEqual(sent[0].allowedMentions.users, ['123']);
+});

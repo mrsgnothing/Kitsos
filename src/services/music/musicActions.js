@@ -510,6 +510,13 @@ export async function clearQueue(client, interaction) {
 }
 
 export async function setTwentyFourSeven(client, interaction, enabled) {
+    if (enabled) {
+        assertRiffyAvailable(client);
+        assertLavalinkNodeAvailable(client);
+        assertInVoice(interaction.member);
+        const player = getPlayer(client, interaction.guild.id);
+        if (player) assertCanControl(interaction.member, player);
+    }
     const guildData = getGuildMusicData(interaction.guild.id);
     guildData.twentyFourSeven = enabled;
     return successEmbed(
