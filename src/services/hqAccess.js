@@ -87,6 +87,7 @@ async function recheck(guild) {
 }
 
 export function targetRoom(channel) {
+  if (!channel) return false;
   const names = rooms.get(channel.parent?.name);
   return !!names && ![VERIFY, RULES, WELCOME].includes(channel.id) &&
     [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice].includes(channel.type) &&
@@ -141,6 +142,8 @@ async function configure(guild, apply) {
     const channels = await guild.channels.fetch();
     const targets = [...channels.values()].filter(targetRoom);
     const count = targets.length;
+    const summary = [...rooms.keys()].map(category => category + ' ' +
+      targets.filter(c => c.parent.name === category).length).join(' · ');
     const issues = [];
     for (const c of targets) {
       const overwrites = c.permissionOverwrites.cache;
@@ -151,7 +154,7 @@ async function configure(guild, apply) {
       if (!c.permissionsFor(guild.members.me).has(P.ViewChannel)) issues.push(c.name);
     }
     if (issues.length || !count) return 'Check channel permissions: ' + (issues.join(', ') || 'no matching rooms');
-    if (!apply) return 'Ready: ' + count + ' matching rooms. Community is assignable. No changes made.';
+    if (!apply) return 'Ready: ' + count + ' matching rooms. Community is assignable. No changes made. ' + summary;
     await panel(guild);
     const db = guild.client.db;
     const report = [];
@@ -186,7 +189,7 @@ export async function startHQ(client) {
     .setDescription('KITSOS HQ owner only: inspect or apply the member access policy')
     .setDefaultMemberPermissions(P.ManageGuild)
     .addBooleanOption(o => o.setName('apply').setDescription('Apply permissions after the preview'));
-  await guild.commands.create(command).catch(error => logger.warn("HQ command unavailable: " + error.message));
+  await guild.commands.create(command).catch(error => logger.warn('HQ command unavailable: ' + error.message));
   await panel(guild);
   await recheck(guild);
   setInterval(() => recheck(guild), 300000).unref();

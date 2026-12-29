@@ -32,6 +32,8 @@ test('setup is owner-only and scoped to HQ', async () => {
 });
 test('staff and entry channels are outside the channel policy', () => {
   const room = { name: '💬・general', parent: { name: '💬 SOCIAL' }, type: ChannelType.GuildText };
+  assert.equal(targetRoom(null), false);
+  assert.equal(targetRoom({ parent: null }), false);
   assert.equal(targetRoom(room), true);
   assert.equal(targetRoom({ ...room, parent: { name: '🛡️ STAFF' } }), false);
   assert.equal(targetRoom({ ...room, name: '✅・verify' }), false);
