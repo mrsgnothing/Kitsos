@@ -31,4 +31,3 @@ export function spam(history, text, now) {
   if (normalized && history.filter(h=>h.normalized===normalized && now-h.time<15000).length>=3) return 'duplicate spam';
   if (history.filter(h=>now-h.time<6000).length>=7) return 'message flood';
 }
-

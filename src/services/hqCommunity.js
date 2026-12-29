@@ -40,7 +40,68 @@ async function archive(g,c) {
   await c.permissionOverwrites.edit(g.roles.everyone,{ViewChannel:false});
   await c.permissionOverwrites.edit(g.roles.cache.get(COMMUNITY),{ViewChannel:false});
   await c.setName('📦・archived-'+c.name.split('・').at(-1));
+  return true;
 }
+const staffIds=new Set(['1551108318083158076','155110858307522164','1551109090560704542']);
+const entrance=['1550911294725689425','967751045168107552','1587333026042347641'];
+const trusted = r=>r && (staffIds.has(r.id) || /(?:Co-Owner|Administrator|Moderator)$/.test(r.name) || r.managed && r.tags?.botId || r.permissions.has(P.Administrator));
+const internal = c=>c.permissionOverwrites && (c.parent?.name==='🛡️ STAFF' || c.name==='🛡️ STAFF' ||
+  ['private','commands','moderator-only','staff-chat','staff-room','reports','mod-logs'].includes(
+    c.name.split('・').at(-1).normalize('NFKC').toLowerCase()));
+const lounge = c=>c.type===ChannelType.GuildVoice && c.name.normalize('NFKC').replace(/[\p{Cf}\p{M}]/gu,'').endsWith('・music-lounge');
+async function finishAccess(g) {
+  const all=g.channels.cache;
+  const music=all.filter(lounge).sort((a,b)=>b.createdTimestamp-a.createdTimestamp);
+  if (music.size===2 && music.every(c=>c.permissionsFor(g.roles.cache.get(COMMUNITY)).has(P.ViewChannel))) {
+    for (const c of music.values()) {
+      if (!c.parent?.name.includes('VOICE') || !c.permissionsFor(g.roles.cache.get(COMMUNITY)).has(P.ViewChannel)) continue;
+      if (await archive(g,c)) break;
+    }
+  }
+  for (const c of all.filter(internal).values()) {
+    for (const o of [...c.permissionOverwrites.cache.values()]) {
+      if (!o.allow.has(P.ViewChannel)) continue;
+      const target=o.type===0?g.roles.cache.get(o.id):g.members.cache.get(o.id);
+      if (!target || (o.type===0 ? trusted(target) :
+        target.user.bot || target.id===g.ownerId || target.roles.cache.some(trusted))) continue;
+      await c.permissionOverwrites.edit(target,{ViewChannel:null},{reason:'HQ staff visibility'});
+    }
+    if (c.permissionsFor(g.roles.everyone).has(P.ViewChannel))
+      await c.permissionOverwrites.edit(g.roles.everyone,{ViewChannel:false});
+  }
+  for (const id of entrance) {
+    const c=all.get(id);
+    if (!c) continue;
+    for (const role of [g.roles.everyone,g.roles.cache.get(COMMUNITY)]) {
+      const p=c.permissionsFor(role);
+      if (!p.has([P.ViewChannel,P.ReadMessageHistory]) || p.any([P.SendMessages,P.CreatePublicThreads,P.CreatePrivateThreads,P.SendMessagesInThreads])) {
+        await c.permissionOverwrites.edit(role,{ViewChannel:true,ReadMessageHistory:true,SendMessages:false,
+          CreatePublicThreads:false,CreatePrivateThreads:false,SendMessagesInThreads:false});
+      }
+    }
+  }
+  state.accessChecked=true;
+  await save(g);
+}
+async function report(g) {
+  const members=g.members.cache.size>=g.memberCount ? g.members.cache : await g.members.fetch();
+  const users=members.filter(memberOK);
+  const ranked=users.filter(m=>tiers.filter(([n])=>m.roles.cache.has(state.roles[n])).length===1);
+  const rooms=g.channels.cache.filter(internal);
+  const leaks=rooms.filter(c=>g.roles.cache.some(r=>!trusted(r) && c.permissionsFor(r).has(P.ViewChannel)) ||
+    members.some(m=>!m.user.bot && m.id!==g.ownerId && !m.roles.cache.some(trusted) && c.permissionsFor(m).has(P.ViewChannel)));
+  const readOnly=entrance.filter(id=>{
+    const p=g.channels.cache.get(id)?.permissionsFor(g.roles.everyone);
+    return p?.has([P.ViewChannel,P.ReadMessageHistory]) && !p.has(P.SendMessages);
+  });
+  const archived=g.channels.cache.filter(c=>c.name.includes('archived-')).map(c=>c.name);
+  return ['Setup '+(state?.ready?'complete':'incomplete')+' · roles '+Object.keys(state.roles).length+
+    ' · private log '+(logs(g)?.name||'unavailable')+' · ranks '+state.ranks,
+    'Ranked '+ranked.size+'/'+users.size+' · entry read-only '+readOnly.length+'/3',
+    'Staff rooms '+rooms.size+' · unexpected access '+(leaks.map(c=>c.name).join(', ')||'none'),
+    'Active music lounges '+g.channels.cache.filter(lounge).size+' · archived '+archived.join(', ')].join('\n');
+}
+
 async function setup(g) {
   const roles = await g.roles.fetch();
   await g.channels.fetch();
@@ -52,21 +113,10 @@ async function setup(g) {
   if (unused.size===1) await unused.first().setName('Archived · unused');
   const junk = g.channels.cache.get('1550911799136755794');
   if (junk?.name==='🤡・shitpost') await archive(g,junk).catch(failed);
-  const music = g.channels.cache.filter(c=>c.type===ChannelType.GuildVoice && c.name==='🎵・music-lounge');
-  if (music.size===2) await archive(g,music.last()).catch(failed);
   const notify = g.channels.cache.get(panelId);
   for (const c of [notify,room(g,'stream-clips'),room(g,'live-notifications')].filter(Boolean)) {
     await c.permissionOverwrites.edit(community,{SendMessages:false,CreatePublicThreads:false,
       CreatePrivateThreads:false,SendMessagesInThreads:false});
-  }
-  for (const c of g.channels.cache.values()) {
-    if (!c.permissionOverwrites || !(c.parent?.name==='🛡️ STAFF' || c.name==='🛡️ STAFF' ||
-      ['private','commands','moderator-only'].includes(c.name.normalize('NFKC').toLowerCase()) ||
-      c.name.endsWith('・mod-logs'))) continue;
-    for (const r of [g.roles.everyone,community]) {
-      if (c.permissionsFor(r).has(P.ViewChannel) || c.permissionOverwrites.cache.get(r.id)?.allow.has(P.ViewChannel))
-        await c.permissionOverwrites.edit(r,{ViewChannel:false});
-    }
   }
   for (const [name,level,color] of [...tiers,...picks.map(n=>[n])]) {
     let r = g.roles.cache.get(state.roles[name]);
@@ -182,7 +232,7 @@ export async function chat(msg,edit=false) {
   const m=msg.member;
   if (!m || m.user.bot || !isHQ(msg.guild)) return false;
   const channel=msg.channel.isThread()?msg.channel.parent:msg.channel;
-  if (!channel || !channel.permissionsFor(msg.guild.roles.cache.get(COMMUNITY)).has(P.ViewChannel)) return false;
+  if (!channel || internal(channel) || !channel.permissionsFor(msg.guild.roles.cache.get(COMMUNITY)).has(P.ViewChannel)) return false;
   if (channel.id===state?.ranks) {
     if (!staff(m)) await msg.delete().catch(failed);
     return true;
@@ -289,8 +339,7 @@ export async function hubInteraction(i) {
     if (denied) value='Use only /rank and /leaderboard in <#'+state.ranks+'>. Other commands belong outside it.';
     else if (click) value=await button(i,...i.customId.split(':').slice(1));
     else if (i.commandName==='hq-status') value=i.user.id===i.guild.ownerId?
-      'Setup '+(state?.ready?'complete':'incomplete')+' · roles '+Object.keys(state?.roles||{}).length+
-      ' · private log '+(logs(i.guild)?.name||'unavailable')+' · ranks '+(state?.ranks||'unavailable'):'Owner only.';
+      await report(i.guild):'Owner only.';
     else value=await Mutex.runExclusive('hq-promote',()=>promote(i));
     await i.editReply(value);
   } catch(e) {
@@ -306,11 +355,22 @@ export async function startHub(g) {
     if (!await client.db.set(base+'probe',true,60)) throw new Error('Database offline');
     await setup(g).catch(failed);
   }
+  if (state.ready && !state.accessChecked) {
+    await g.members.fetch().then(()=>finishAccess(g)).catch(failed);
+  }
   for (const [name,description] of [['hq-live','Announce a live stream to subscribers'],['hq-clip','Highlight a gaming-clips post'],['hq-status','Check HQ setup']]) {
     const cmd=new SlashCommandBuilder().setName(name).setDescription(description).setDefaultMemberPermissions(P.ManageMessages);
     if (name!=='hq-status') cmd.addStringOption(o=>o.setName('link').setDescription('HTTPS link').setRequired(true));
     await g.commands.create(cmd).catch(failed);
   }
+  const arrivals=[];
+  client.on('guildMemberAdd',m=>{
+    if (m.guild.id!==HQ || m.user.bot) return;
+    const now=Date.now();
+    while (arrivals.length && now-arrivals[0]>60000) arrivals.shift();
+    arrivals.push(now);
+    if (arrivals.length===8) logs(g)?.send({content:'⚠️ Eight joins in one minute. Review new arrivals and Discord raid controls.',allowedMentions:muted}).catch(failed);
+  });
   client.on('messageUpdate',(old,msg)=>{
     if (msg.guildId===HQ && old.content!==msg.content && msg.content) chat(msg,true).catch(failed);
   });
@@ -324,4 +384,3 @@ export async function startHub(g) {
     for (const [id,h] of histories) if (Date.now()-h.time>600000) histories.delete(id);
   },15000).unref();
 }
-
