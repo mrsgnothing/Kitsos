@@ -4,10 +4,11 @@ server:
 
 lavalink:
   plugins:
-    - dependency: "dev.lavalink.youtube:youtube-plugin:1.13.5"
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
       snapshot: false
   server:
     password: "${LAVALINK_PASSWORD}"
+    youtubePlaylistLoadLimit: 6
     sources:
       youtube: false
       bandcamp: true
@@ -23,5 +24,6 @@ plugins:
     allowDirectPlaylistIds: true
     clients:
       - MUSIC
-      - ANDROID_TESTSUITE
+      - ANDROID_VR
       - WEB
+      - WEBEMBEDDED
