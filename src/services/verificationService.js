@@ -1,3 +1,4 @@
+import { isHQ, COMMUNITY } from './hqAccess.js';
 // verificationService.js
 
 import { PermissionFlagsBits } from 'discord.js';
@@ -69,6 +70,9 @@ export async function verifyUser(client, guildId, userId, options = {}) {
         await validateVerificationSetup(guild, guildConfig.verification);
 
         const verifiedRole = guild.roles.cache.get(guildConfig.verification.roleId);
+        if (isHQ(guild) && verifiedRole.id === COMMUNITY) {
+            throw createError('Use HQ verification', ErrorTypes.VALIDATION, 'Please use the button in ✅・verify.');
+        }
         const canAssignRole = await validateBotCanAssignRole(guild, verifiedRole.id);
         if (!canAssignRole) {
             throw createError(
@@ -185,6 +189,9 @@ export async function autoVerifyOnJoin(client, guild, member, verificationConfig
         }
 
         const autoVerifyRoleId = verificationConfig.autoVerify?.roleId || verificationConfig.roleId;
+        if (isHQ(guild) && autoVerifyRoleId === COMMUNITY) {
+            return { autoVerified: false, reason: 'requires_rules_acceptance' };
+        }
         if (!autoVerifyRoleId) {
             return {
                 autoVerified: false,

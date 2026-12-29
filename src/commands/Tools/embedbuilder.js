@@ -431,7 +431,7 @@ async function handleSetFooter(selectInteraction, rootInteraction, state) {
                     .setValue(state.footer?.text || '')
                     .setMaxLength(2048)
                     .setRequired(false)
-                    .setPlaceholder('Built with TitanBot'),
+                    .setPlaceholder('Built with KITSOS'),
             ),
             new ActionRowBuilder().addComponents(
                 new TextInputBuilder()

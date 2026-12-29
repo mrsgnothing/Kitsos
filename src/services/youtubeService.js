@@ -24,7 +24,7 @@ const MAX_SEEN = 50;
 const MAX_ANNOUNCE_PER_CHECK = 3;
 
 const REQUEST_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (compatible; TitanBot-YouTube/1.0)',
+  'User-Agent': 'Mozilla/5.0 (compatible; KITSOS-YouTube/1.0)',
   'Accept-Language': 'en-US,en;q=0.9',
   // Skips the EU cookie-consent interstitial when resolving @handles.
   Cookie: 'CONSENT=YES+1; SOCS=CAI',

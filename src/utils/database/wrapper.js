@@ -46,6 +46,9 @@ class DatabaseWrapper {
             }
         }
 
+        if (process.env.NODE_ENV === 'production') {
+            throw new Error('PostgreSQL unavailable. Refusing temporary storage in production.');
+        }
         this.db = new MemoryStorage();
         this.useFallback = true;
         this.connectionType = 'memory';
@@ -54,6 +57,13 @@ class DatabaseWrapper {
         logger.warn('⚠️ Please check PostgreSQL connection and restart the bot when fixed');
         this.initialized = true;
         this.degradedModeWarningShown = true;
+    }
+
+    async withWallets(guildId, userIds, operation) {
+        if (!this.db?.withWallets) {
+            throw new Error('Payments require persistent PostgreSQL storage.');
+        }
+        return this.db.withWallets(guildId, userIds, operation);
     }
 
     async set(key, value, ttl = null) {
@@ -155,11 +165,7 @@ export async function initializeDatabase() {
     } catch (error) {
         logger.error('❌ Database Initialization Error:', error);
 
-        if (error.code === 'SCHEMA_VERSION_MISMATCH') {
-            throw error;
-        }
-
-        return { db };
+        throw error;
     }
 }
 

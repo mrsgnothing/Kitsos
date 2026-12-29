@@ -1,3 +1,4 @@
+import { handleHQ } from '../services/hqAccess.js';
 import { Events, MessageFlags } from 'discord.js';
 import { logger } from '../utils/logger.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
@@ -55,6 +56,7 @@ export default {
 
     return runWithTraceContext(interactionTraceContext, async () => {
       try {
+        if (await handleHQ(interaction)) return;
         InteractionHelper.patchInteractionResponses(interaction);
         ResponseCoordinator.attach(interaction);
 

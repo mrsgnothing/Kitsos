@@ -55,7 +55,7 @@ export function formatWelcomeMessage(message, data) {
         '{membercount}': guild?.memberCount?.toString?.() || '0'
     };
 
-    let result = message;
+    let result = message.replace(/<@!?\{user(?:\.mention)?\}>/g, '{user}');
     for (const [token, value] of Object.entries(tokens)) {
         if (value === undefined || value === null) continue;
         result = replaceAll(result, token, String(value));

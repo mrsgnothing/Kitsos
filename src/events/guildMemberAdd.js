@@ -1,3 +1,4 @@
+import { isHQ, COMMUNITY } from '../services/hqAccess.js';
 import { Events, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { getColor, botConfig } from '../config/bot.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
@@ -22,62 +23,69 @@ export default {
         
         const welcomeChannelId = welcomeConfig?.channelId;
 
-        if (welcomeConfig?.enabled && welcomeChannelId) {
-            const channel = guild.channels.cache.get(welcomeChannelId);
-            const me = guild.members.me;
-            const permissions = channel?.isTextBased?.() && me ? channel.permissionsFor(me) : null;
-            // Skip only the welcome message if permissions are missing; the rest of the
-            // join pipeline (auto-role, verification, logging, counters) must still run.
-            if (permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
-                const formatData = { user, guild, member };
-                const welcomeMessage = formatWelcomeMessage(
-                    welcomeConfig.welcomeMessage || welcomeConfig.welcomeEmbed?.description || botConfig.welcome?.defaultWelcomeMessage || 'Welcome {user} to {server}!',
-                    formatData
-                );
+        try {
+            if (welcomeConfig?.enabled && welcomeChannelId && !user.bot) {
+                const channel = guild.channels.cache.get(welcomeChannelId);
+                const me = guild.members.me;
+                const permissions = channel?.isTextBased?.() && me ? channel.permissionsFor(me) : null;
+                // Skip only the welcome message if permissions are missing; the rest of the
+                // join pipeline (auto-role, verification, logging, counters) must still run.
+                if (permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
+                    const formatData = { user, guild, member };
+                    const welcomeMessage = formatWelcomeMessage(
+                        welcomeConfig.welcomeMessage || welcomeConfig.welcomeEmbed?.description || botConfig.welcome?.defaultWelcomeMessage || 'Welcome {user} to {server}!',
+                        formatData
+                    );
 
-                const messageContent = welcomeConfig.welcomePing ? user.toString() : null;
+                    const messageContent = welcomeConfig.welcomePing ? user.toString() : null;
 
-                const embedTitle = formatWelcomeMessage(
-                    welcomeConfig.welcomeEmbed?.title || '🎉 Welcome!',
-                    formatData
-                );
-                const embedFooter = welcomeConfig.welcomeEmbed?.footer
-                    ? formatWelcomeMessage(welcomeConfig.welcomeEmbed.footer, formatData)
-                    : `Welcome to ${guild.name}!`;
+                    const embedTitle = formatWelcomeMessage(
+                        welcomeConfig.welcomeEmbed?.title || '🎉 Welcome!',
+                        formatData
+                    );
+                    const embedFooter = welcomeConfig.welcomeEmbed?.footer
+                        ? formatWelcomeMessage(welcomeConfig.welcomeEmbed.footer, formatData)
+                        : `Welcome to ${guild.name}!`;
 
-                const canEmbed = permissions.has(PermissionFlagsBits.EmbedLinks);
+                    const canEmbed = permissions.has(PermissionFlagsBits.EmbedLinks);
 
-                if (!canEmbed) {
-                    await channel.send({
-                        content: messageContent || welcomeMessage
-                    });
-                } else {
-                    const embed = new EmbedBuilder()
-                        .setColor(welcomeConfig.welcomeEmbed?.color || getColor('success'))
-                        .setTitle(embedTitle)
-                        .setDescription(welcomeMessage)
-                        .setThumbnail(user.displayAvatarURL())
-                        .addFields(
-                            { name: 'User', value: `${user.tag} (${user.id})`, inline: true },
-                            { name: 'Member Count', value: guild.memberCount.toString(), inline: true }
-                        )
-                        .setTimestamp()
-                        .setFooter({ text: embedFooter });
-                    
-                    if (welcomeConfig.welcomeImage) {
-                        embed.setImage(welcomeConfig.welcomeImage);
-                    } else if (welcomeConfig.welcomeEmbed?.image?.url) {
-                        embed.setImage(welcomeConfig.welcomeEmbed.image.url);
+                    if (!canEmbed) {
+                        await channel.send({
+                            allowedMentions: { parse: [], users: welcomeConfig.welcomePing ? [user.id] : [] },
+                            content: welcomeMessage
+                        });
+                    } else {
+                        const embed = new EmbedBuilder()
+                            .setColor(welcomeConfig.welcomeEmbed?.color || getColor('success'))
+                            .setTitle(embedTitle)
+                            .setDescription(welcomeMessage)
+                            .setThumbnail(user.displayAvatarURL())
+                            .addFields(
+                                { name: 'User', value: `${user.tag} (${user.id})`, inline: true },
+                                { name: 'Member Count', value: guild.memberCount.toString(), inline: true }
+                            )
+                            .setTimestamp()
+                            .setFooter({ text: embedFooter });
+
+                        if (welcomeConfig.welcomeImage) {
+                            embed.setImage(welcomeConfig.welcomeImage);
+                        } else if (welcomeConfig.welcomeEmbed?.image?.url) {
+                            embed.setImage(welcomeConfig.welcomeEmbed.image.url);
+                        }
+
+                        await channel.send({
+                            allowedMentions: { parse: [], users: welcomeConfig.welcomePing ? [user.id] : [] },
+                            content: messageContent,
+                            embeds: [embed]
+                        });
                     }
-                    
-                    await channel.send({ 
-                        content: messageContent,
-                        embeds: [embed] 
-                    });
                 }
             }
+
+        } catch (error) {
+            logger.warn('Welcome delivery failed: ' + error.message);
         }
-        
+
         if (welcomeConfig?.roleIds && welcomeConfig.roleIds.length > 0) {
             const delay = welcomeConfig.autoRoleDelay || 0;
             const singleRoleId = welcomeConfig.roleIds[0];
@@ -191,6 +199,7 @@ async function handleVerification(member, guild, verificationConfig, client) {
 
 async function assignRoleSafely(member, role) {
     try {
+        if (isHQ(member.guild) && role.id === COMMUNITY) return;
         await member.roles.add(role);
     } catch (error) {
         logger.warn(`Failed to assign role ${role.id} to member ${member.id}:`, error);

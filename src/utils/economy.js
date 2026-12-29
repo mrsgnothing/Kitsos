@@ -72,7 +72,7 @@ export async function getEconomyData(client, guildId, userId) {
         return normalizeEconomyData(data, defaults);
     } catch (error) {
         logger.error(`Error getting economy data for user ${userId}`, error);
-        return normalizeEconomyData({}, DEFAULT_ECONOMY_DATA);
+        throw error;
     }
 }
 
@@ -84,11 +84,11 @@ export async function setEconomyData(client, guildId, userId, data) {
 
         const key = getEconomyKey(guildId, userId);
         const normalized = normalizeEconomyData(data, DEFAULT_ECONOMY_DATA);
-        await client.db.set(key, normalized);
+        if (await client.db.set(key, normalized) !== true) throw new Error('Economy write failed');
         return true;
     } catch (error) {
         logger.error(`Error saving economy data for user ${userId}`, error);
-        return false;
+        throw error;
     }
 }
 

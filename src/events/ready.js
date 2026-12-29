@@ -1,3 +1,4 @@
+import { startHQ } from '../services/hqAccess.js';
 import { Events } from "discord.js";
 import { logger, startupLog } from "../utils/logger.js";
 import config from "../config/application.js";
@@ -12,6 +13,7 @@ export default {
 
   async execute(client) {
     try {
+      startHQ(client).catch(error => logger.error('HQ setup failed: ' + error.message));
       client.user.setPresence(config.bot.presence);
 
       startupLog(`Ready! Logged in as ${client.user.tag}`);

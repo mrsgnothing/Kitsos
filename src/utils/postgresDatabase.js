@@ -369,9 +369,41 @@ class PostgreSQLDatabase {
         return defaultValue;
     }
 
+    async withWallets(guildId, userIds, operation) {
+        const connection = await this.pool.connect();
+        let discard = false;
+        try {
+            await connection.query('BEGIN');
+            // Advisory locks also cover accounts that have no row yet.
+            for (const id of [...new Set(userIds)].sort()) {
+                await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+                    ['wallet:' + guildId + ':' + id]);
+                await connection.query(
+                    'SELECT user_id FROM ' + pgConfig.tables.economy +
+                    ' WHERE guild_id = $1 AND user_id = $2 FOR UPDATE', [guildId, id]);
+            }
+            const scoped = new PostgreSQLDatabase();
+            scoped.pool = connection;
+            scoped.isConnected = true;
+            const result = await operation(scoped);
+            await connection.query('COMMIT');
+            return result;
+        } catch (error) {
+            try {
+                await connection.query('ROLLBACK');
+            } catch {
+                discard = true;
+            }
+            throw error;
+        } finally {
+            connection.release(discard);
+        }
+    }
+
     async get(key, defaultValue = null) {
         try {
             if (!this.isAvailable()) {
+                if (parseKey(canonicalizeKey(key)).type === 'economy') throw new Error('Economy storage offline');
                 logger.warn('PostgreSQL not available, returning default value');
                 return defaultValue;
             }
@@ -405,6 +437,7 @@ class PostgreSQLDatabase {
 
             return structuredValue;
         } catch (error) {
+            if (parseKey(canonicalizeKey(key)).type === 'economy') throw error;
             logger.error(`Error getting value for key ${key}:`, error);
             return defaultValue;
         }
@@ -682,7 +715,7 @@ class PostgreSQLDatabase {
                     if (row.data && typeof row.data === 'object' && Object.keys(row.data).length > 0) {
                         return row.data;
                     }
-                    return { wallet: row.balance ?? 0, bank: row.bank ?? 0 };
+                    return { wallet: Number(row.balance ?? 0), bank: Number(row.bank ?? 0) };
                 }
                 
                 case 'afk_status': {
@@ -717,6 +750,7 @@ class PostgreSQLDatabase {
                     return defaultValue;
             }
         } catch (error) {
+            if (parsedKey.type === 'economy') throw error;
             logger.error(`Error getting structured data for ${parsedKey.fullKey}:`, error);
             return defaultValue;
         }

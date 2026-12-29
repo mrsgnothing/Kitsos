@@ -127,103 +127,26 @@ class EconomyService {
 
     this.validateAmount(amount, { operation: 'transfer', senderId, receiverId });
 
-    const [senderData, receiverData] = await Promise.all([
-      getEconomyData(client, guildId, senderId),
-      getEconomyData(client, guildId, receiverId)
-    ]);
-
-    if (!senderData || !receiverData) {
-      logger.error(`[ECONOMY_SERVICE] Failed to load economy data for transfer`, {
-        senderLoaded: !!senderData,
-        receiverLoaded: !!receiverData
-      });
-      throw createError(
-        "Failed to load economy data",
-        ErrorTypes.DATABASE,
-        "Failed to load economy data. Please try again later.",
-        { senderId, receiverId, guildId }
-      );
-    }
-
-    if (senderData.wallet < amount) {
-      logger.warn(`[ECONOMY_SERVICE] Insufficient funds for transfer`, {
-        senderId,
-        required: amount,
-        available: senderData.wallet
-      });
-      throw createError(
-        "Insufficient funds",
-        ErrorTypes.VALIDATION,
-        `You only have **$${senderData.wallet.toLocaleString()}** in cash.`,
-        { required: amount, available: senderData.wallet, senderId }
-      );
-    }
-
-    const walletBefore = senderData.wallet;
-    const senderNext = (senderData.wallet || 0) - amount;
-    const receiverNext = (receiverData.wallet || 0) + amount;
-
-    this.assertSafeBalance(senderNext, { operation: 'transfer.sender', senderId, amount });
-    this.assertSafeBalance(receiverNext, { operation: 'transfer.receiver', receiverId, amount });
-
-    senderData.wallet = senderNext;
-    receiverData.wallet = receiverNext;
-
-    try {
-      
-      await setEconomyData(client, guildId, senderId, senderData);
-      
-      try {
-        
-        await setEconomyData(client, guildId, receiverId, receiverData);
-      } catch (receiverError) {
-        
-        logger.error(`[ECONOMY_CRITICAL] Failed to credit receiver ${receiverId}. Attempting rollback for sender ${senderId}...`, receiverError);
-        
-        senderData.wallet = walletBefore;
-        try {
-          await setEconomyData(client, guildId, senderId, senderData);
-          logger.info(`[ECONOMY_ROLLBACK] Successfully rolled back sender ${senderId} after receiver credit failure.`);
-        } catch (rollbackError) {
-          logger.error(`[ECONOMY_FATAL] ROLLBACK FAILED for sender ${senderId}! Data is now inconsistent.`, rollbackError);
-          
-        }
-        
-        throw receiverError;
+    return client.db.withWallets(guildId, [senderId, receiverId], async db => {
+      const scope = { db };
+      const sender = await getEconomyData(scope, guildId, senderId);
+      const receiver = await getEconomyData(scope, guildId, receiverId);
+      this.assertSafeBalance(sender.wallet, { senderId });
+      this.assertSafeBalance(receiver.wallet, { receiverId });
+      if (sender.wallet < amount) {
+        throw createError('Insufficient funds', ErrorTypes.VALIDATION,
+          'You only have **$' + sender.wallet.toLocaleString() + '** in cash.',
+          { required: amount, available: sender.wallet, senderId });
       }
 
-      logger.info(`[ECONOMY_TRANSACTION] Money transferred`, {
-        type: 'transfer',
-        senderId,
-        receiverId,
-        guildId,
-        amount,
-        senderNewBalance: senderData.wallet,
-        receiverNewBalance: receiverData.wallet,
-        timestamp: new Date().toISOString()
-      });
-
-      return {
-        senderNewBalance: senderData.wallet,
-        receiverNewBalance: receiverData.wallet
-      };
-    } catch (error) {
-      logger.error(`[ECONOMY_SERVICE] Transfer execution failed, DATA MAY BE INCONSISTENT`, error, {
-        senderId,
-        receiverId,
-        amount,
-        guildId,
-        senderBefore: walletBefore,
-        senderAfter: senderData.wallet,
-        receiverAfter: receiverData.wallet
-      });
-      throw createError(
-        "Failed to save transfer",
-        ErrorTypes.DATABASE,
-        "Failed to process transfer. Please try again.",
-        { senderId, receiverId, amount }
-      );
-    }
+      const senderNewBalance = sender.wallet - amount;
+      const receiverNewBalance = receiver.wallet + amount;
+      this.assertSafeBalance(senderNewBalance, { senderId });
+      this.assertSafeBalance(receiverNewBalance, { receiverId });
+      await setEconomyData(scope, guildId, senderId, { ...sender, wallet: senderNewBalance });
+      await setEconomyData(scope, guildId, receiverId, { ...receiver, wallet: receiverNewBalance });
+      return { senderNewBalance, receiverNewBalance };
+    });
   }
 
   static async addMoney(client, guildId, userId, amount, source = 'unknown') {
