@@ -2,6 +2,8 @@
 
 **KITSOS** welcomes members, manages verification, runs giveaways and helps gaming communities organize voice rooms and support tickets. Built with Discord.js and PostgreSQL.
 
+For first-time server owners and release operators, see the [public release guide](PUBLIC_RELEASE.md). Music is temporarily paused.
+
 This project builds on [TitanBot](https://github.com/codebymitch/TitanBot). The KITSOS HQ access policy runs only in the configured home server. Other servers use their own settings.
 
 [![Support Server](https://img.shields.io/badge/-Support%20Server-%235865F2?logo=discord&logoColor=white&style=flat-square&logoWidth=20)](https://discord.gg/8kJBYhTGW9)
@@ -90,9 +92,7 @@ KITSOS offers a complete suite of tools for Discord server management and commun
 - **No API Key** - Reads the channel's public feed
 
 ### Music
-- **24/7 Mode** - Play music 24/7
-- **Interative Button System** - Manage music through buttons
-- **Supports EVERY platform** - Supports spotify, deezer, youtube, apple music
+Music commands and playback are temporarily disabled. The implementation is retained for future testing and reactivation.
   
 </td>
 </tr>
@@ -135,11 +135,7 @@ KITSOS is fully containerized for easy deployment.
 This starts the bot and PostgreSQL. The compose file sets `POSTGRES_SSL=false` and `AUTO_MIGRATE=true` for the bundled database. Music requires environment configuration.
 
 ### Music
-
-Music uses [Lavalink v4](https://github.com/lavalink-devs/Lavalink) via [Riffy](https://github.com/riffy-rb/riffy), similar to [Musicify](https://github.com/codebymitch/Musicify).
-
-Set LAVALINK_NODES in Railway or set LAVALINK_HOST, LAVALINK_PORT, LAVALINK_SECURE and LAVALINK_PASSWORD individually.
-4. Use `/play <song>` from a voice channel, or `/join` to connect without playing. Prefix shortcuts: `join`, `np`, `leave`, `pause`, `resume`, `skip`, `stop`, `volume <0-100>`, or `music <subcommand>`. Use `/nowplaying` and `/queue` for status; `/music` for loop, shuffle, seek, and other controls.
+Music is currently disabled. See [PUBLIC_RELEASE.md](PUBLIC_RELEASE.md) for reactivation notes.
 
 ### YouTube upload notifications
 
