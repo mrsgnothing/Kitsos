@@ -74,7 +74,7 @@ const appConfig = {
 
   features: {
     ...botConfig.features,
-    music: botConfig.features?.music ?? true,
+    music: botConfig.features?.music ?? false,
   },
 
   env: process.env.NODE_ENV || "development",

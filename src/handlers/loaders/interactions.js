@@ -3,6 +3,7 @@ import { join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname } from 'path';
 import { logger } from '../../utils/logger.js';
+import botConfig from '../../config/bot.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -39,6 +40,10 @@ export default async (client) => {
         for (const filePath of interactionFiles) {
           const relativePath = filePath.slice(interactionsPath.length + 1).replace(/\\/g, '/');
           const fileName = relativePath.split('/').pop();
+
+          if (relativePath.startsWith('buttons/music/') && !botConfig.features?.music) {
+            continue;
+          }
 
           try {
             const module = await import(pathToFileURL(filePath).href);

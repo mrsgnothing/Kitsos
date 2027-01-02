@@ -88,7 +88,9 @@ class KITSOS extends Client {
       await this.loadHandlers();
       startupLog('Handlers loaded');
 
-      initializeMusic(this);
+      if (this.config?.features?.music) {
+        initializeMusic(this);
+      }
       
       startupLog('Logging into Discord...');
       await this.login(this.config.bot.token);
