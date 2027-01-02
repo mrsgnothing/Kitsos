@@ -473,7 +473,7 @@ export const botConfig = {
     utility: true,
     community: true,
     fun: true,
-    music: true,
+    music: false, // Temporarily disabled until playback is ready for public use.
   },
 };
 
