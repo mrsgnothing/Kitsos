@@ -67,8 +67,13 @@ export async function loadCommands(client) {
             const commandName = path.basename(filePath, '.js');
             const commandDir = path.dirname(filePath);
             const category = path.basename(commandDir);
+
+            // Keep disabled music commands out of registration and prefix lookup.
+            if (category.toLowerCase() === 'music' && !botConfig.features?.music) {
+                continue;
+            }
             
-            const commandModule = await import(`file://${filePath}`);
+            const commandModule = await import(pathToFileURL(filePath).href);
             const command = commandModule.default || commandModule;
             
             if (!command.data || !command.execute) {
